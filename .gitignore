@@ -1,0 +1,4 @@
+build*/
+.vscode/
+test_external_force/
+he_gromacs_*/
