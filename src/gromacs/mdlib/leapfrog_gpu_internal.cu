@@ -255,44 +255,44 @@ void launchLeapFrogKernel(const int                             numAtoms,
                                                       &d_lambdas,
                                                       &d_tempScaleGroups,
                                                       &prVelocityScalingMatrixDiagonal);
-// print velocity: hclu
-int numAtoms_ = 5;
-Float3 h_f[numAtoms_];
-const int numToPrint = std::min(5, numAtoms_);  // 只打印前5个原子
-std::cout << "[LeapFrog GPU] velocity after prepare gpu kernel integration:\n";
-cudaMemcpy(h_f,
-            d_v,
-            numAtoms_ * sizeof(Float3),
-            cudaMemcpyDeviceToHost);
-for (int i = 0; i < numToPrint; ++i)
-{
-    std::cout << "  Atom " << i << ": v = [" 
-              << h_f[i][0] << ", "
-              << h_f[i][1] << ", "
-              << h_f[i][2] << "]" << std::endl;
-}
-std::cout << "[LeapFrog GPU] prVelocityScalingMatrixDiagonal after prepare gpu kernel integration:\n";
+// // print velocity: hclu
+// int numAtoms_ = 5;
+// Float3 h_f[numAtoms_];
+// const int numToPrint = std::min(5, numAtoms_);  // 只打印前5个原子
+// std::cout << "[LeapFrog GPU] velocity after prepare gpu kernel integration:\n";
+// cudaMemcpy(h_f,
+//             d_v,
+//             numAtoms_ * sizeof(Float3),
+//             cudaMemcpyDeviceToHost);
+// for (int i = 0; i < numToPrint; ++i)
+// {
+//     std::cout << "  Atom " << i << ": v = [" 
+//               << h_f[i][0] << ", "
+//               << h_f[i][1] << ", "
+//               << h_f[i][2] << "]" << std::endl;
+// }
+// std::cout << "[LeapFrog GPU] prVelocityScalingMatrixDiagonal after prepare gpu kernel integration:\n";
 
-for (int i = 0; i < numToPrint; ++i)
-{
-    std::cout << "  Atom " << i << ": prV = [" 
-              << prVelocityScalingMatrixDiagonal[XX] << ", "
-              << prVelocityScalingMatrixDiagonal[YY] << ", "
-              << prVelocityScalingMatrixDiagonal[ZZ] << "]" << std::endl;
-}
+// for (int i = 0; i < numToPrint; ++i)
+// {
+//     std::cout << "  Atom " << i << ": prV = [" 
+//               << prVelocityScalingMatrixDiagonal[XX] << ", "
+//               << prVelocityScalingMatrixDiagonal[YY] << ", "
+//               << prVelocityScalingMatrixDiagonal[ZZ] << "]" << std::endl;
+// }
 
-std::cout << "[LeapFrog GPU] inverseMasses after prepare gpu kernel integration:\n";
-float h_im[numAtoms_];
-cudaMemcpy(h_im,
-            d_inverseMasses,
-            numAtoms_ * sizeof(float),
-            cudaMemcpyDeviceToHost);
-for (int i = 0; i < numToPrint; ++i)
-{
-    std::cout << "  Atom " << i << ": im = "
-              << h_im[i] << std::endl;
-}
-// end print velocity: hclu
+// std::cout << "[LeapFrog GPU] inverseMasses after prepare gpu kernel integration:\n";
+// float h_im[numAtoms_];
+// cudaMemcpy(h_im,
+//             d_inverseMasses,
+//             numAtoms_ * sizeof(float),
+//             cudaMemcpyDeviceToHost);
+// for (int i = 0; i < numToPrint; ++i)
+// {
+//     std::cout << "  Atom " << i << ": im = "
+//               << h_im[i] << std::endl;
+// }
+// // end print velocity: hclu
 
     launchGpuKernel(kernelPtr, kernelLaunchConfig, deviceStream, nullptr, "leapfrog_kernel", kernelArgs);
 }

@@ -2604,6 +2604,8 @@ void do_force(FILE*                         fplog,
             
             // Get GPU state
             auto* stateGpu = fr->stateGpu;
+
+            real nnEnergy = 0.0;
             
             if (stateGpu && MAIN(cr))  // Only main rank communicates
             {
@@ -2612,7 +2614,18 @@ void do_force(FILE*                         fplog,
                     stateGpu->getCoordinates(),      // GPU coordinates
                     stateGpu->getForces(),           // GPU forces (will be modified)
                     mdatoms->homenr,                 // Number of atoms
-                    *stateGpu->getUpdateStream());   // CUDA stream
+                    *stateGpu->getUpdateStream(),   // CUDA stream
+                    &nnEnergy                       // nn energy
+                );
+
+                std::cout << "nnEnergy from external force comm gpu: " << nnEnergy << std::endl;
+
+                // Accumulate nnEnergy if energy computation is enabled
+                if (stepWork.computeEnergy)
+                {
+                    enerd->term[F_COM_PULL] += nnEnergy;
+                }
+
             }
 
             std::cout << "print force after external force comm gpu " << std::endl;

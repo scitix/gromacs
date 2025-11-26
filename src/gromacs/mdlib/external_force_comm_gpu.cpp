@@ -208,7 +208,8 @@ public:
 
         // Allocate shared GPU memory
         // Layout: [0, 3N): positions, [3N, 6N): forces, [6N, 7N): atom types
-        size_t totalSize = 7 * numAtoms_ * sizeof(float);
+        // layer for energy [7N+1]
+        size_t totalSize = 7 * numAtoms_ * sizeof(float) + sizeof(float);
         err = cudaMalloc(&d_sharedData_, totalSize);
         if (err != cudaSuccess)
         {
@@ -247,6 +248,14 @@ public:
         if (err != cudaSuccess)
         {
             gmx_fatal(FARGS, "Failed to initialize force buffer: %s",
+                     cudaGetErrorString(err));
+        }
+
+        // initialize energy layer to zero [7N+1]
+        err = cudaMemset(d_sharedData_ + 7 * numAtoms_, 0, sizeof(float));
+        if (err != cudaSuccess)
+        {
+            gmx_fatal(FARGS, "Failed to initialize energy layer in shared memory: %s",
                      cudaGetErrorString(err));
         }
 
@@ -340,7 +349,8 @@ public:
     void communicateGpu(const RVec*   d_x,
                        RVec*   d_f,
                        int                 numAtoms,
-                       const DeviceStream& deviceStream)
+                       const DeviceStream& deviceStream,
+                       real*            h_externalenergy)
     {
         if (!initialized_)
         {
@@ -440,10 +450,17 @@ public:
 
         // 4. Add forces from shared memory [3N, 6N) to GROMACS GPU forces
         //    GPU-to-GPU operation, no Host involved
+        //    after that, copy energy value from shared memory [7N+1] to host
         addForcesFromSharedKernel<<<blocksPerGrid, threadsPerBlock, 0, deviceStream.stream()>>>(
             reinterpret_cast<float3*>(d_f),     // GROMACS forces (in/out)
             d_sharedData_ + 3 * numAtoms_,              // External forces from Python
             numAtoms);
+        
+        // copy energy value from shared memory [7N+1] to host
+        cudaMemcpyAsync(h_externalenergy, d_sharedData_ + 7 * numAtoms_, sizeof(float), cudaMemcpyDeviceToHost);
+
+        cudaStreamSynchronize(deviceStream.stream());
+        cudaDeviceSynchronize();
 
         err = cudaGetLastError();
         if (err != cudaSuccess)
@@ -451,9 +468,6 @@ public:
             gmx_fatal(FARGS, "Add forces kernel launch failed: %s",
                      cudaGetErrorString(err));
         }
-
-        cudaStreamSynchronize(deviceStream.stream());
-        cudaDeviceSynchronize();
 
         // print force
         // float h_forces[3 * numAtoms];
@@ -545,9 +559,10 @@ void ExternalForceCommGpu::initialize(int                         numAtoms,
 void ExternalForceCommGpu::communicateGpu(const RVec*        d_x,
                                          RVec*              d_f,
                                          int                numAtoms,
-                                         const DeviceStream& deviceStream)
+                                         const DeviceStream& deviceStream,
+                                         real*            h_externalenergy)
 {
-    impl_->communicateGpu(d_x, d_f, numAtoms, deviceStream);
+    impl_->communicateGpu(d_x, d_f, numAtoms, deviceStream, h_externalenergy);
 }
 
 } // namespace gmx

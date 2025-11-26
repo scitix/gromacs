@@ -89,7 +89,8 @@ public:
     void communicateGpu(const RVec*  d_x,
                        RVec*       d_f,
                        int                       numAtoms,
-                       const DeviceStream&       deviceStream);
+                       const DeviceStream&       deviceStream,
+                       real*                     h_externalenergy);
 
 private:
     class Impl;
