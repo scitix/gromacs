@@ -1639,18 +1639,18 @@ void gmx::LegacySimulator::do_md()
     std::vector<RVec> h_forces(numAtoms);
     
     // 从GPU读取力到临时缓冲区
-    ArrayRef<RVec> forcesRef(h_forces);
-    stateGpu->copyForcesFromGpu(forcesRef, AtomLocality::Local);
-    stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+    // ArrayRef<RVec> forcesRef(h_forces);
+    // stateGpu->copyForcesFromGpu(forcesRef, AtomLocality::Local);
+    // stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
     
-    for (int i = 0; i < numAtoms; ++i)
-    {
-        std::cout << "  Atom " << i << ": F = [" 
-                  << h_forces[i][XX] << ", " 
-                  << h_forces[i][YY] << ", " 
-                  << h_forces[i][ZZ] << "]" << std::endl;
-    } // hclu 251107 
-
+    // for (int i = 0; i < numAtoms; ++i)
+    // {
+    //     std::cout << "  Atom " << i << ": F = [" 
+    //               << h_forces[i][XX] << ", " 
+    //               << h_forces[i][YY] << ", " 
+    //               << h_forces[i][ZZ] << "]" << std::endl;
+    // }; // hclu 251107 
+    std::cout << " force debug end 🔧\n\n";
 
                     // This applies Leap-Frog, LINCS and SETTLE in succession
                     integrator->integrate(

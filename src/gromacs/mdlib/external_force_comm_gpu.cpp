@@ -365,6 +365,20 @@ public:
         const int threadsPerBlock = 256;
         const int blocksPerGrid = (numAtoms + threadsPerBlock - 1) / threadsPerBlock;
 
+
+        // print pos 
+        // std::cout << "Positions sent to Python:" << std::endl;
+        // std::vector<RVec> h_positions_vec(numAtoms);
+        // cudaMemcpy(h_positions_vec.data(), d_x, numAtoms * sizeof(RVec), cudaMemcpyDeviceToHost);
+
+        // for (int i = 0; i < std::min(10, numAtoms); ++i)
+        // {
+        //     std::cout << "Atom " << i << ": ("
+        //             << h_positions_vec[i][XX] << ", "
+        //             << h_positions_vec[i][YY] << ", "
+        //             << h_positions_vec[i][ZZ] << ")" << std::endl;
+        // }
+
         // 1. Copy positions from GROMACS GPU to shared memory [0, 3N)
         //    GPU-to-GPU copy via kernel
         copyPositionsToSharedKernel<<<blocksPerGrid, threadsPerBlock, 0, deviceStream.stream()>>>(
@@ -373,10 +387,10 @@ public:
             numAtoms);
 
         // print positions
-        float h_positions[3 * numAtoms];
-        cudaMemcpy(h_positions, d_sharedData_, 
-                                    3 * numAtoms * sizeof(float), 
-                                    cudaMemcpyDeviceToHost);
+        // float h_positions[3 * numAtoms];
+        // cudaMemcpy(h_positions, d_sharedData_, 
+        //                             3 * numAtoms * sizeof(float), 
+        //                             cudaMemcpyDeviceToHost);
 
         // std::cout << "Positions sent to Python:" << std::endl;
         // for (int i = 0; i < std::min(10, numAtoms); ++i)

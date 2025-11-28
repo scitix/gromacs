@@ -2381,9 +2381,15 @@ int Mdrunner::mdrunner()
                             {
                                 for (int a = 0; a < molt.atoms.nr; a++)
                                 {
-                                    atomTypes[atomIndex] = molt.atoms.atom[a].type;
+                                    atomTypes[atomIndex] = molt.atoms.atom[a].atomnumber;
                                     totalCharge += static_cast<int>(std::round(molt.atoms.atom[a].q));
                                     atomIndex++;
+
+                                        // std::cout << "Atom " << atomIndex
+                                        //           << ": element=" << molt.atoms.atom[a].elem  // 元素符号
+                                        //           << ", atomnumber=" << molt.atoms.atom[a].atomnumber  // 原子序号
+                                        //           << ", atomtype=" << *(molt.atoms.atomtype[a])  // 力场类型名
+                                        //           << std::endl;
                                 }
                             }
                         }

@@ -405,7 +405,7 @@ public:
         { "-extport",
           FALSE,
           etINT,
-          { &externalForcePort },
+          { &mdrunOptions.externalForcePort },
           "Port for external force communication (default: 5102)" }
         // hclu
     };
@@ -414,7 +414,7 @@ public:
     // hclu 251107
     //! ⭐ 新增：是否启用外部力 GPU 通信
     gmx_bool externalForceGpu = FALSE;
-    int      externalForcePort = 5102;
+    // int      externalForcePort = 5102;
 
     //! Parses the command-line input and prepares to start mdrun.
     int updateFromCommandLine(int argc, char** argv, ArrayRef<const char*> desc);
