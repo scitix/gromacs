@@ -2629,24 +2629,24 @@ void do_force(FILE*                         fplog,
             }
 
             // std::cout << "print force after external force comm gpu " << std::endl;
-            //         // ⭐ 使用 GROMACS 的 API 复制力
-            // const int numAtomsToPrint = std::min(10, mdatoms->homenr);
-            // std::vector<RVec> h_forces(mdatoms->homenr);
+                    // 使用 GROMACS 的 API 复制力
+            const int numAtomsToPrint = std::min(10, mdatoms->homenr);
+            std::vector<RVec> h_forces(mdatoms->homenr);
             
-            // // copyForcesFromGpu 需要 ArrayRef
-            // ArrayRef<RVec> forcesRef(h_forces);
+            // copyForcesFromGpu 需要 ArrayRef
+            ArrayRef<RVec> forcesRef(h_forces);
             
-            // stateGpu->copyForcesFromGpu(forcesRef, AtomLocality::Local);
-            // stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+            stateGpu->copyForcesFromGpu(forcesRef, AtomLocality::Local);
+            stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
             
-            // // 打印前 N 个原子的力
-            // for (int i = 0; i < numAtomsToPrint; ++i)
-            // {
-            //     std::cout << "  Atom " << i << ": F = [" 
-            //             << h_forces[i][XX] << ", " 
-            //             << h_forces[i][YY] << ", " 
-            //             << h_forces[i][ZZ] << "]" << std::endl;
-            // }
+            // 打印前 N 个原子的力
+            for (int i = 0; i < numAtomsToPrint; ++i)
+            {
+                std::cout << "  Atom " << i << ": F = [" 
+                        << h_forces[i][XX] << ", " 
+                        << h_forces[i][YY] << ", " 
+                        << h_forces[i][ZZ] << "]" << std::endl;
+            }
 
                 // wallcycle_stop(wcycle, WallCycleCounter::ExternalForce);
             }

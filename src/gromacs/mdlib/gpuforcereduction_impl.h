@@ -123,6 +123,12 @@ public:
     /*! \brief Execute the force reduction */
     void execute();
 
+    /* get baseForce_ pointer*/
+    DeviceBuffer<Float3> getBaseForcePtr() const
+    {
+        return baseForce_;
+    }
+
 private:
     //! force to be used as a base for this reduction
     DeviceBuffer<Float3> baseForce_;

@@ -399,7 +399,7 @@ public:
         { "-extforcegpu",
           FALSE,
           etBOOL,
-          { &externalForceGpu },
+          { &mdrunOptions.externalForceEnabled },
           "Enable external force calculation via CUDA IPC" },
         
         { "-extport",
@@ -412,8 +412,8 @@ public:
     /*! \} */
 
     // hclu 251107
-    //! ⭐ 新增：是否启用外部力 GPU 通信
-    gmx_bool externalForceGpu = FALSE;
+    //! 新增：是否启用外部力 GPU 通信
+    // gmx_bool externalForceGpu = FALSE;
     // int      externalForcePort = 5102;
 
     //! Parses the command-line input and prepares to start mdrun.

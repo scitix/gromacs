@@ -26,7 +26,7 @@
 │                 │ GPU Kernel (copyPositions / addForces)    │
 │                 ▼                                            │
 │  ┌────────────────────────────────────────────┐             │
-│  │ 1️⃣ copy positions → shared GPU memory     │             │
+│  │ 1. copy positions → shared GPU memory     │             │
 │  └────────────────────────────────────────────┘             │
 │                 │                                            │
 │                 ▼                                            │
@@ -42,7 +42,7 @@
 │                 │                                            │
 │                 ▼                                            │
 │  ┌────────────────────────────────────────────┐             │
-│  │ 2️⃣ add forces from shared GPU memory      │             │
+│  │ 2️. add forces from shared GPU memory      │             │
 │  └────────────────────────────────────────────┘             │
 └────────────────────────────────────────────────────────────┘
                                ▲
@@ -204,7 +204,7 @@ public:
                      config_.deviceId, cudaGetErrorString(err));
         }
 
-        std::cout << "✅ [ExternalForce] Using CUDA device " << config_.deviceId << std::endl;
+        std::cout << "o [ExternalForce] Using CUDA device " << config_.deviceId << std::endl;
 
         // Allocate shared GPU memory
         // Layout: [0, 3N): positions, [3N, 6N): forces, [6N, 7N): atom types
@@ -218,7 +218,7 @@ public:
         }
 
         // gmx_
-        // std::cout << "✅ [ExternalForce] Allocated " << totalSize << " bytes of GPU memory" << std::endl;
+        // std::cout << "o [ExternalForce] Allocated " << totalSize << " bytes of GPU memory" << std::endl;
 
         // Copy atom types to GPU [6N, 7N)
         if (atomTypes.size() != static_cast<size_t>(numAtoms_))
@@ -241,7 +241,7 @@ public:
                      cudaGetErrorString(err));
         }
 
-        std::cout << "✅ [ExternalForce] Initialized atom types on GPU" << std::endl;
+        std::cout << "o [ExternalForce] Initialized atom types on GPU" << std::endl;
 
         // Zero out force buffer [3N, 6N)
         err = cudaMemset(d_sharedData_ + 3 * numAtoms_, 0, 3 * numAtoms_ * sizeof(float));
@@ -268,7 +268,7 @@ public:
                      cudaGetErrorString(err));
         }
 
-        std::cout << "✅ [ExternalForce] Got CUDA IPC handle: ";
+        std::cout << "o [ExternalForce] Got CUDA IPC handle: ";
         unsigned char* bytes = reinterpret_cast<unsigned char*>(&ipcHandle);
         for (int i = 0; i < 8; ++i)
         {
@@ -305,8 +305,8 @@ public:
             gmx_fatal(FARGS, "Failed to listen on socket");
         }
 
-        std::cout << "✅ [ExternalForce] Socket server listening on port " << config_.port << std::endl;
-        std::cout << "⏳ [ExternalForce] Waiting for Python client connection..." << std::endl;
+        std::cout << "o [ExternalForce] Socket server listening on port " << config_.port << std::endl;
+        std::cout << "... [ExternalForce] Waiting for Python client connection..." << std::endl;
 
         clientSock_ = accept(serverFd_, nullptr, nullptr);
         if (clientSock_ < 0)
@@ -314,7 +314,7 @@ public:
             gmx_fatal(FARGS, "Failed to accept Python client connection");
         }
 
-        std::cout << "✅ [ExternalForce] Python client connected!" << std::endl;
+        std::cout << " [ExternalForce] Python client connected!" << std::endl;
 
         // Send system information to Python
         BaseData baseData{};
@@ -329,7 +329,7 @@ public:
             gmx_fatal(FARGS, "Failed to send base data to Python (sent %zd bytes)", sent);
         }
 
-        std::cout << "✅ [ExternalForce] Sent system info to Python:" << std::endl;
+        std::cout << " [ExternalForce] Sent system info to Python:" << std::endl;
         std::cout << "   - Number of atoms: " << numAtoms_ << std::endl;
         std::cout << "   - Total charge: " << totalCharge << std::endl;
         std::cout << "   - Multiplicity: " << multiplicity << std::endl;
@@ -365,6 +365,10 @@ public:
         const int threadsPerBlock = 256;
         const int blocksPerGrid = (numAtoms + threadsPerBlock - 1) / threadsPerBlock;
 
+        // check which gpu and which stream
+        // int deviceId;
+        // cudaGetDevice(&deviceId);
+        // std::cout << "Running on GPU " << deviceId << ", stream " << deviceStream.stream() << std::endl;
 
         // print pos 
         // std::cout << "Positions sent to Python:" << std::endl;
@@ -413,9 +417,9 @@ public:
         cudaStreamSynchronize(deviceStream.stream());
         cudaDeviceSynchronize();
 
-        // std::cout << "✅ [ExternalForce] Copied positions to shared GPU memory" << std::endl;
-        // logger->info("✅ [ExternalForce] Copied positions to shared GPU memory");
-        fprintf(stdout, "✅ [ExternalForce] Copied positions to shared GPU memory\n");
+        // std::cout << " [ExternalForce] Copied positions to shared GPU memory" << std::endl;
+        // logger->info(" [ExternalForce] Copied positions to shared GPU memory");
+        fprintf(stdout, " [ExternalForce] Copied positions to shared GPU memory\n");
 
         // 2. Signal Python that positions are ready
         const char* signal = "done";
@@ -425,7 +429,7 @@ public:
             gmx_fatal(FARGS, "Failed to send signal to Python");
         }
         
-        std::cout << "➡️  [ExternalForce] Sent 'done' signal to Python" << std::endl;
+        std::cout << "->  [ExternalForce] Sent 'done' signal to Python" << std::endl;
 
         // 3. Wait for Python to calculate forces and signal back
         char buf[16] = {0};
@@ -435,7 +439,7 @@ public:
             gmx_fatal(FARGS, "Failed to receive signal from Python");
         }
 
-        std::cout << "⬅️  [ExternalForce] Received signal from Python: " << buf << std::endl;
+        std::cout << "<-  [ExternalForce] Received signal from Python: " << buf << std::endl;
 
         // print force 
         // float h_forces[3 * numAtoms];
@@ -508,7 +512,7 @@ public:
         //               << h_forces[3*i + 2] << ")" << std::endl;
         // }
 
-        std::cout << "✅ [ExternalForce] Added external forces on GPU (pure GPU path)" << std::endl;
+        std::cout << "[ExternalForce] Added external forces on GPU (pure GPU path)" << std::endl;
 
 #else
         GMX_UNUSED_VALUE(d_x);

@@ -179,6 +179,8 @@
 #include "shellfc.h"
 
 #include <iostream>
+#include <thread> // 必须包含
+#include <chrono> // 必须包含
 
 struct gmx_mdoutf;
 struct gmx_shellfc_t;
@@ -878,6 +880,15 @@ void gmx::LegacySimulator::do_md()
     bLastStep = (bLastStep || (ir->nsteps >= 0 && step_rel > ir->nsteps));
     while (!bLastStep)
     {
+        //hclu
+        
+        std::cout << "----------------------------------------" << std::endl;
+        std::cout << "MD step " << step << std::endl;
+
+
+
+        
+
         /* Determine if this is a neighbor search step */
         const bool bNStList = (ir->nstlist > 0 && step % ir->nstlist == 0);
 
@@ -1436,6 +1447,23 @@ void gmx::LegacySimulator::do_md()
                 stateGpu->copyForcesFromGpu(f.view().force(), AtomLocality::Local);
                 stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
             }
+            // CRITICAL FIX: When forces will be copied back to GPU later (at line ~1639),
+            // we must ensure the CPU buffer contains the current GPU forces first.
+            // This prevents GPU forces from being overwritten with stale/zero CPU buffer.
+            // The condition matches the copyForcesToGpu condition to avoid unnecessary copies.
+            // if (simulationWork.useGpuUpdate && !virtualSites_
+            //     && ((simulationWork.useGpuPme && simulationWork.useCpuPmePpCommunication)
+            //         || (!runScheduleWork_->stepWork.useGpuFBufferOps)))
+            // {
+            //     stateGpu->copyForcesFromGpu(f.view().force(), AtomLocality::Local);
+            //     stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+            // } //hclu 251204
+
+            // stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+
+            // try sleep for 100 ms
+            // std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
             /* Now we have the energies and forces corresponding to the
              * coordinates at time t. We must output all of this before
              * the update.
@@ -1622,18 +1650,21 @@ void gmx::LegacySimulator::do_md()
 
                     if ((simulationWork.useGpuPme && simulationWork.useCpuPmePpCommunication)
                         || (!runScheduleWork_->stepWork.useGpuFBufferOps))
-                    {                    
+                    {
+                        std::cout << "use useGpuFBufferOps: " << runScheduleWork_->stepWork.useGpuFBufferOps << std::endl;
+                                    // gmx_fatal(FARGS,"hclu test for not using cpupme");                   
                         // The PME forces were recieved to the host, and reduced on the CPU with the
                         // rest of the forces computed on the GPU, so the final forces have to be
                         // copied back to the GPU. Or the buffer ops were not offloaded this step,
                         // so the forces are on the host and have to be copied
-                        stateGpu->copyForcesToGpu(f.view().force(), AtomLocality::Local);
+                        // stateGpu->copyForcesToGpu(f.view().force(), AtomLocality::Local); // hclu: comment this line for external force mode
+                        // hclu: if not set -pme gpu , gmx use default cpu pme and go into this branch, may result in copy zero force to stategpu buffer?
                     }
                     const bool doTemperatureScaling =
                             (ir->etc != TemperatureCoupling::No
                              && do_per_step(step + ir->nsttcouple - 1, ir->nsttcouple));
 
-    std::cout << "\n🔧 [Step " << step << "] Forces on GPU BEFORE integrate():\n";
+    // std::cout << "\n [Step " << step << "] Forces on GPU BEFORE integrate():\n";
     
     const int numAtoms = std::min(5, static_cast<int>(state_->numAtoms()));
     std::vector<RVec> h_forces(numAtoms);
@@ -1650,7 +1681,7 @@ void gmx::LegacySimulator::do_md()
     //               << h_forces[i][YY] << ", " 
     //               << h_forces[i][ZZ] << "]" << std::endl;
     // }; // hclu 251107 
-    std::cout << " force debug end 🔧\n\n";
+    // std::cout << " force debug end \n\n";
 
                     // This applies Leap-Frog, LINCS and SETTLE in succession
                     integrator->integrate(

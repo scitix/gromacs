@@ -2323,7 +2323,7 @@ int Mdrunner::mdrunner()
             1. only when external force enabled
             2. only on 1 GPU setup & main rank
             */
-            if (useGpuForUpdate)
+            if (useGpuForUpdate && mdrunOptions.externalForceEnabled)
             {
                 // Initialize external force communicator if enabled
                 // if (mdrunOptions.externalForceEnabled && thisRankHasDuty(cr, DUTY_PP))
