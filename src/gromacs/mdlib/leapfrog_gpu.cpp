@@ -112,9 +112,9 @@ void LeapFrogGpu::integrate(DeviceBuffer<Float3>              d_x,
                                                    dtPressureCouple * prVelocityScalingMatrix(YY, YY),
                                                    dtPressureCouple * prVelocityScalingMatrix(ZZ, ZZ) };
     }
-// //hclu 251107
+// // //hclu 251107
 // //  打印 GPU 上的力（在积分之前）
-Float3 h_f[numAtoms_];
+// Float3 h_f[numAtoms_];
 // // 手动拷贝
 // cudaMemcpy(h_f,
 //             d_x,
@@ -132,51 +132,52 @@ Float3 h_f[numAtoms_];
 //               << h_f[i][2] << "]" << std::endl;
 // }
 
-// print velocity:
-std::cout << "[LeapFrog GPU] velocity before integration:\n";
-cudaMemcpy(h_f,
-            d_v,
-            numAtoms_ * sizeof(Float3),
-            cudaMemcpyDeviceToHost);
-for (int i = 0; i < 10; ++i)
-{
-    std::cout << "  Atom " << i << ": v = [" 
-              << h_f[i][0] << ", "
-              << h_f[i][1] << ", "
-              << h_f[i][2] << "]" << std::endl;
-}
+// // print velocity:
+// std::cout << "[LeapFrog GPU] velocity before integration:\n";
+// cudaMemcpy(h_f,
+//             d_v,
+//             numAtoms_ * sizeof(Float3),
+//             cudaMemcpyDeviceToHost);
+// for (int i = 0; i < 10; ++i)
+// {
+//     std::cout << "  Atom " << i << ": v = [" 
+//               << h_f[i][0] << ", "
+//               << h_f[i][1] << ", "
+//               << h_f[i][2] << "]" << std::endl;
+// }
 
-std::cout << "\n [LeapFrog GPU] Forces before integration:\n";
-// ⭐ 打印 GPU 上的力（在积分之前）
-// Float3 h_f[numAtoms_];
-// 手动拷贝
-cudaMemcpy(h_f,
-            d_f,
-            numAtoms_ * sizeof(Float3),
-            cudaMemcpyDeviceToHost);
-// const int numToPrint = std::min(5, numAtoms_);  // 只打印前5个原子
-for (int i = 0; i < 10; ++i)
-{
-    std::cout << "  Atom " << i << ": F = [" 
-              << h_f[i][0] << ", "
-              << h_f[i][1] << ", "
-              << h_f[i][2] << "]" << std::endl;
-} // hclu
+// std::cout << "\n [LeapFrog GPU] Forces before integration:\n";
+// // ⭐ 打印 GPU 上的力（在积分之前）
+// // Float3 h_f[numAtoms_];
+// // 手动拷贝
+// cudaMemcpy(h_f,
+//             d_f,
+//             numAtoms_ * sizeof(Float3),
+//             cudaMemcpyDeviceToHost);
+// // const int numToPrint = std::min(5, numAtoms_);  // 只打印前5个原子
+// for (int i = 0; i < 10; ++i)
+// {
+//     std::cout << "  Atom " << i << ": F = [" 
+//               << h_f[i][0] << ", "
+//               << h_f[i][1] << ", "
+//               << h_f[i][2] << "]" << std::endl;
+// } // hclu
 
-        std::cout << "[LeapFrog GPU] Updating temperature scaling factors on GPU? "
-                  << (doTemperatureScaling ? "Yes" : "No") << std::endl;
-        std::cout << "lambda values:\n" ;
-        for (int i = 0; i < numTempScaleValues_; i++)
-        {
-            std::cout << "  Lambda  host " << i << ": " << tcstat[i].lambda << std::endl;
-        }
+//         std::cout << "[LeapFrog GPU] Updating temperature scaling factors on GPU? "
+//                   << (doTemperatureScaling ? "Yes" : "No") << std::endl;
+//         std::cout << "lambda values:\n" ;
+//         for (int i = 0; i < numTempScaleValues_; i++)
+//         {
+//             std::cout << "  Lambda  host " << i << ": " << tcstat[i].lambda << std::endl;
+//         }
 
-        //print device lambda
-        float flambda;
-        cudaMemcpy(&flambda, d_lambdas_, 1 * sizeof(float), cudaMemcpyDeviceToHost);
-        std::cout << " lambda device: " <<  flambda << std::endl;
+//         //print device lambda
+//         float flambda;
+//         cudaMemcpy(&flambda, d_lambdas_, 1 * sizeof(float), cudaMemcpyDeviceToHost);
+//         std::cout << " lambda device: " <<  flambda << std::endl;
 
-
+// std::cout << "====================\n";
+// std::cout << "doTemperatureScaling: " << doTemperatureScaling << std::endl;
 
 
     launchLeapFrogKernel(numAtoms_,
@@ -205,35 +206,35 @@ for (int i = 0; i < 10; ++i)
 // }
 
 // print vocelity:
-std::cout << "[LeapFrog GPU] velocity after integration:\n";
-cudaMemcpy(h_f,
-            d_v,
-            numAtoms_ * sizeof(Float3),
-            cudaMemcpyDeviceToHost);
-for (int i = 0; i < 10; ++i)
-{
-    std::cout << "  Atom " << i << ": v = [" 
-              << h_f[i][0] << ", "
-              << h_f[i][1] << ", "
-              << h_f[i][2] << "]" << std::endl;
-}
+// std::cout << "[LeapFrog GPU] velocity after integration:\n";
+// cudaMemcpy(h_f,
+//             d_v,
+//             numAtoms_ * sizeof(Float3),
+//             cudaMemcpyDeviceToHost);
+// for (int i = 0; i < 10; ++i)
+// {
+//     std::cout << "  Atom " << i << ": v = [" 
+//               << h_f[i][0] << ", "
+//               << h_f[i][1] << ", "
+//               << h_f[i][2] << "]" << std::endl;
+// }
 
-std::cout << "\n [LeapFrog GPU] Forces after integration:\n";
-// 打印 GPU 上的力（在积分之前）
-// Float3 h_f[numAtoms_];
-// 手动拷贝
-cudaMemcpy(h_f,
-            d_f,
-            numAtoms_ * sizeof(Float3),
-            cudaMemcpyDeviceToHost);
-// const int numToPrint = std::min(5, numAtoms_);  // 只打印前5个原子
-for (int i = 0; i < 10; ++i)
-{
-    std::cout << "  Atom " << i << ": F = [" 
-              << h_f[i][0] << ", "
-              << h_f[i][1] << ", "
-              << h_f[i][2] << "]" << std::endl;
-} // hclu
+// std::cout << "\n [LeapFrog GPU] Forces after integration:\n";
+// // 打印 GPU 上的力（在积分之前）
+// // Float3 h_f[numAtoms_];
+// // 手动拷贝
+// cudaMemcpy(h_f,
+//             d_f,
+//             numAtoms_ * sizeof(Float3),
+//             cudaMemcpyDeviceToHost);
+// // const int numToPrint = std::min(5, numAtoms_);  // 只打印前5个原子
+// for (int i = 0; i < 10; ++i)
+// {
+//     std::cout << "  Atom " << i << ": F = [" 
+//               << h_f[i][0] << ", "
+//               << h_f[i][1] << ", "
+//               << h_f[i][2] << "]" << std::endl;
+// } // hclu
 
 }
 

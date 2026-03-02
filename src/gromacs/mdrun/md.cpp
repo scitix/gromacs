@@ -882,8 +882,8 @@ void gmx::LegacySimulator::do_md()
     {
         //hclu
         
-        std::cout << "----------------------------------------" << std::endl;
-        std::cout << "MD step " << step << std::endl;
+        // std::cout << "----------------------------------------" << std::endl;
+        // std::cout << "MD step " << step << std::endl;
 
 
 
@@ -1651,13 +1651,13 @@ void gmx::LegacySimulator::do_md()
                     if ((simulationWork.useGpuPme && simulationWork.useCpuPmePpCommunication)
                         || (!runScheduleWork_->stepWork.useGpuFBufferOps))
                     {
-                        std::cout << "use useGpuFBufferOps: " << runScheduleWork_->stepWork.useGpuFBufferOps << std::endl;
+                        // std::cout << "use useGpuFBufferOps: " << runScheduleWork_->stepWork.useGpuFBufferOps << std::endl;
                                     // gmx_fatal(FARGS,"hclu test for not using cpupme");                   
                         // The PME forces were recieved to the host, and reduced on the CPU with the
                         // rest of the forces computed on the GPU, so the final forces have to be
                         // copied back to the GPU. Or the buffer ops were not offloaded this step,
                         // so the forces are on the host and have to be copied
-                        // stateGpu->copyForcesToGpu(f.view().force(), AtomLocality::Local); // hclu: comment this line for external force mode
+                        stateGpu->copyForcesToGpu(f.view().force(), AtomLocality::Local); 
                         // hclu: if not set -pme gpu , gmx use default cpu pme and go into this branch, may result in copy zero force to stategpu buffer?
                     }
                     const bool doTemperatureScaling =

@@ -71,6 +71,7 @@
 #include "gromacs/gmxlib/nrnb.h"
 #include "gromacs/gpu_utils/devicebuffer_datatype.h"
 #include "gromacs/gpu_utils/gpu_utils.h"
+#include "gromacs/gpu_utils/gpueventsynchronizer.h"
 #include "gromacs/imd/imd.h"
 #include "gromacs/listed_forces/disre.h"
 #include "gromacs/listed_forces/listed_forces.h"
@@ -1604,6 +1605,16 @@ void do_force(FILE*                         fplog,
         stateGpu->clearForcesOnGpu(AtomLocality::Local, dependency);
     }
 
+    // 如果 useGpuFBufferOps = false 但仍然要做 force reduction
+    // 需要手动清空 GPU buffer
+    if (!stepWork.useGpuFBufferOps && stateGpu && fr->externalForceComm)
+    {
+        // 清空 GPU force buffer，避免 reduction 累加到旧值
+        stateGpu->clearForcesOnGpu(AtomLocality::Local, nullptr);
+    }
+
+
+
     clear_mat(vir_force);
 
     if (fr->pbcType != PbcType::No)
@@ -2569,6 +2580,135 @@ void do_force(FILE*                         fplog,
          * so we reset the expected consumption value back to the default (1). */
         stateGpu->setFReadyOnDeviceEventExpectedConsumptionCount(AtomLocality::Local, 1);
     }
+    // ========================================
+    // External force calculation (GPU/CPU path)
+    // ========================================
+    if (stepWork.computeForces && fr->externalForceComm)
+    {
+        real nnEnergy = 0.0;
+        
+        // Determine which force buffer to use based on MTS and step type
+        ForceOutputs* forceOutForExternalForces = &forceOutMtsLevel0;
+        if (simulationWork.useMts && stepWork.computeSlowForces && !nonbondedAtMtsLevel1)
+        {
+            forceOutForExternalForces = forceOutMtsLevel1;
+        }
+
+
+        // {
+        // // before calling external forces, print force buffer in gpu
+        //     std::vector<RVec> h_forces(mdatoms->homenr);
+        //     ArrayRef<RVec> forcesRef(h_forces);
+            
+        //     stateGpu->copyForcesFromGpu(forcesRef, AtomLocality::Local);
+        //     stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+            
+        //     // 打印前 N 个原子的力
+        //     std::cout << "=== Before External Forces ===" << std::endl;
+        //     for (int i = 0; i < 10; ++i)
+        //     {
+        //         std::cout << "  Atom " << i << ": F = [" 
+        //                 << h_forces[i][XX] << ", " 
+        //                 << h_forces[i][YY] << ", " 
+        //                 << h_forces[i][ZZ] << "]" << std::endl;
+        //     }
+        // }
+        
+        // Check if forces are currently on CPU (virial steps or when GPU buffer ops are disabled)
+        const bool forcesOnCpu = stepWork.computeVirial || !stepWork.useGpuFBufferOps;
+        
+        if (stateGpu && !forcesOnCpu)
+        {
+            // Pure GPU path: forces are on GPU, communicate directly on GPU
+            fr->externalForceComm->communicateGpu(
+                stateGpu->getCoordinates(),
+                stateGpu->getForces(),
+                mdatoms->homenr,
+                *stateGpu->getUpdateStream(),
+                &nnEnergy
+            );
+            
+            std::cout << "External forces computed on GPU, nnEnergy: " << nnEnergy << std::endl;
+        }
+        else
+        {
+            // CPU path or forces need to be on CPU: copy to GPU first if needed
+
+            
+            // Communicate on GPU
+            if (stateGpu)
+            {
+                // First, copy current GPU forces to CPU if not already done
+                const bool forcesAlreadyOnCpu = 
+                    !simulationWork.useGpuUpdate
+                    || (simulationWork.useGpuUpdate && haveDDAtomOrdering(*cr) && simulationWork.useCpuPmePpCommunication)
+                    || vsite;
+                    
+                if (!forcesAlreadyOnCpu)
+                {
+                    // Need to get forces from GPU first
+                    stateGpu->copyForcesFromGpu(forceOutForExternalForces->forceWithShiftForces().force(),
+                                            AtomLocality::Local);
+                    stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+                }
+                
+                // Now forces are on CPU, copy them to GPU
+                stateGpu->copyForcesToGpu(forceOutForExternalForces->forceWithShiftForces().force(),
+                                        AtomLocality::Local);
+                                        
+                // Ensure forces are ready on device
+                stateGpu->fReadyOnDevice(AtomLocality::Local)->enqueueWaitEvent(*stateGpu->getUpdateStream());
+                
+                fr->externalForceComm->communicateGpu(
+                    stateGpu->getCoordinates(),
+                    stateGpu->getForces(),
+                    mdatoms->homenr,
+                    *stateGpu->getUpdateStream(),
+                    &nnEnergy
+                );
+                
+                // Copy results back to CPU for post-processing
+                stateGpu->copyForcesFromGpu(forceOutForExternalForces->forceWithShiftForces().force(),
+                                           AtomLocality::Local);
+                stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+                
+                std::cout << "External forces computed on GPU (with CPU sync), nnEnergy: " << nnEnergy << std::endl;
+            }
+        }
+
+            // // copyForcesFromGpu 需要 ArrayRef
+            // std::vector<RVec> h_forces(mdatoms->homenr);
+            // ArrayRef<RVec> forcesRef(h_forces);
+            
+            // stateGpu->copyForcesFromGpu(forcesRef, AtomLocality::Local);
+            // stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+            
+            // // 打印前 N 个原子的力
+            // for (int i = 0; i < 10; ++i)
+            // {
+            //     std::cout << "  Atom " << i << ": F = [" 
+            //             << h_forces[i][XX] << ", " 
+            //             << h_forces[i][YY] << ", " 
+            //             << h_forces[i][ZZ] << "]" << std::endl;
+            // }
+
+
+        //     std::cout << "=== External Force Debug Info ===" << std::endl;
+        // std::cout << "Step: " << step << std::endl;
+        // std::cout << "nstlist: " << inputrec.nstlist << std::endl;
+        // std::cout << "doNeighborSearch: " << stepWork.doNeighborSearch << std::endl;
+        // std::cout << "useGpuFBufferOps: " << stepWork.useGpuFBufferOps << std::endl;
+        // std::cout << "computeNonbondedForces: " << stepWork.computeNonbondedForces << std::endl;
+        // std::cout << "forcesOnCpu: " << forcesOnCpu << std::endl;
+        // std::cout << "useGpuUpdate: " << simulationWork.useGpuUpdate << std::endl;
+        // std::cout << "===================================" << std::endl;
+        // Accumulate energy if needed
+        if (stepWork.computeEnergy)
+        {
+            enerd->term[F_COM_PULL] += nnEnergy;
+        }
+    }
+
 
     launchGpuEndOfStepTasks(
             nbv, fr->listedForcesGpu.get(), fr->pmedata, enerd, runScheduleWork, step, wcycle);
@@ -2590,67 +2730,6 @@ void do_force(FILE*                         fplog,
             postProcessForceWithShiftForces(
                     nrnb, wcycle, box, x.unpaddedArrayRef(), forceOutMtsLevel1, vir_force, *mdatoms, *fr, vsite, stepWork);
         }
-    }
-
-          // start doing external forces // hclu 251107
-    if (stepWork.computeForces)
-    {
-        // ========================================
-        // External force calculation (pure GPU path)
-        // ========================================
-        if (fr->externalForceComm)
-        {
-            // wallcycle_start(wcycle, WallCycleCounter::ExternalForce);
-            
-            // Get GPU state
-            auto* stateGpu = fr->stateGpu;
-
-            real nnEnergy = 0.0;
-            
-            if (stateGpu && MAIN(cr))  // Only main rank communicates
-            {
-                // Pure GPU communication - no Host memory involved!
-                fr->externalForceComm->communicateGpu(
-                    stateGpu->getCoordinates(),      // GPU coordinates
-                    stateGpu->getForces(),           // GPU forces (will be modified)
-                    mdatoms->homenr,                 // Number of atoms
-                    *stateGpu->getUpdateStream(),   // CUDA stream
-                    &nnEnergy                       // nn energy
-                );
-
-                std::cout << "nnEnergy from external force comm gpu: " << nnEnergy << std::endl;
-
-                // Accumulate nnEnergy if energy computation is enabled
-                if (stepWork.computeEnergy)
-                {
-                    enerd->term[F_COM_PULL] += nnEnergy;
-                }
-
-            }
-
-            // std::cout << "print force after external force comm gpu " << std::endl;
-                    // 使用 GROMACS 的 API 复制力
-            const int numAtomsToPrint = std::min(10, mdatoms->homenr);
-            std::vector<RVec> h_forces(mdatoms->homenr);
-            
-            // copyForcesFromGpu 需要 ArrayRef
-            ArrayRef<RVec> forcesRef(h_forces);
-            
-            stateGpu->copyForcesFromGpu(forcesRef, AtomLocality::Local);
-            stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
-            
-            // 打印前 N 个原子的力
-            for (int i = 0; i < numAtomsToPrint; ++i)
-            {
-                std::cout << "  Atom " << i << ": F = [" 
-                        << h_forces[i][XX] << ", " 
-                        << h_forces[i][YY] << ", " 
-                        << h_forces[i][ZZ] << "]" << std::endl;
-            }
-
-                // wallcycle_stop(wcycle, WallCycleCounter::ExternalForce);
-            }
-        // Skip CPU external force calculation
     }
 
 
