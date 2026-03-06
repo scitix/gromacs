@@ -1,0 +1,35 @@
+; MLFF production run — NVT with external neural network forces
+; Use with ZEROED topology (zero_topol.top)
+
+integrator    = md
+dt            = 0.0005     ; 0.5 fs — required for unconstrained water
+nsteps        = 10000000   ; 5 ns total
+
+; Output control
+nstxout                = 100
+nstvout                = 100
+nstfout                = 100
+nstlog                 = 100
+nstenergy              = 100
+nstxout-compressed     = 100
+
+; Neighbour list / cutoffs
+nstlist       = 1
+rcoulomb      = 0.6
+rlist         = 0.6
+rvdw          = 0.6
+pbc           = xyz
+DispCorr      = no
+
+; Temperature coupling — NVT
+tcoupl        = V-rescale
+tc-grps       = System
+tau_t         = 0.1
+ref_t         = 300
+
+; No constraints
+constraints   = none
+
+; Initial velocities
+gen-vel       = no
+continuation  = no

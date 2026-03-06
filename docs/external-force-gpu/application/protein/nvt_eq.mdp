@@ -1,0 +1,37 @@
+; NVT equilibration — position-restrained heating
+; Optional classical equilibration before MLFF production
+; Uses the ORIGINAL (non-zeroed) topology
+
+define      = -DPOSRES     ; Enable position restraints on protein heavy atoms
+
+integrator  = md
+dt          = 0.002        ; 2 fs
+nsteps      = 50000        ; 100 ps
+
+nstxout     = 0
+nstvout     = 0
+nstlog      = 500
+nstenergy   = 500
+
+cutoff-scheme = Verlet
+coulombtype   = PME
+rcoulomb      = 1.0
+rvdw          = 1.0
+pbc           = xyz
+
+; Temperature coupling — separate groups
+tcoupl      = V-rescale
+tc-grps     = Protein  Non-Protein
+tau_t       = 0.1      0.1       ; ps
+ref_t       = 300      300       ; K
+
+; No pressure coupling (NVT)
+pcoupl      = no
+
+; H-bond constraints (allows 2 fs timestep)
+constraints  = h-bonds
+
+; Generate initial velocities
+continuation = no
+gen_vel      = yes
+gen_temp     = 300

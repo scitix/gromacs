@@ -1605,13 +1605,14 @@ void do_force(FILE*                         fplog,
         stateGpu->clearForcesOnGpu(AtomLocality::Local, dependency);
     }
 
-    // 如果 useGpuFBufferOps = false 但仍然要做 force reduction
+    // 如果 useGpuFBufferOps = false 但仍然要做 force reduction，这个只会在external force communication的情况下发生
     // 需要手动清空 GPU buffer
     if (!stepWork.useGpuFBufferOps && stateGpu && fr->externalForceComm)
     {
         // 清空 GPU force buffer，避免 reduction 累加到旧值
         stateGpu->clearForcesOnGpu(AtomLocality::Local, nullptr);
     }
+    //hclu
 
 
 
@@ -2638,39 +2639,23 @@ void do_force(FILE*                         fplog,
             // Communicate on GPU
             if (stateGpu)
             {
-                // First, copy current GPU forces to CPU if not already done
-                const bool forcesAlreadyOnCpu = 
-                    !simulationWork.useGpuUpdate
-                    || (simulationWork.useGpuUpdate && haveDDAtomOrdering(*cr) && simulationWork.useCpuPmePpCommunication)
-                    || vsite;
-                    
-                if (!forcesAlreadyOnCpu)
-                {
-                    // Need to get forces from GPU first
-                    stateGpu->copyForcesFromGpu(forceOutForExternalForces->forceWithShiftForces().force(),
-                                            AtomLocality::Local);
-                    stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
-                }
-                
-                // Now forces are on CPU, copy them to GPU
-                stateGpu->copyForcesToGpu(forceOutForExternalForces->forceWithShiftForces().force(),
-                                        AtomLocality::Local);
-                                        
-                // Ensure forces are ready on device
-                stateGpu->fReadyOnDevice(AtomLocality::Local)->enqueueWaitEvent(*stateGpu->getUpdateStream());
-                
-                fr->externalForceComm->communicateGpu(
-                    stateGpu->getCoordinates(),
-                    stateGpu->getForces(),
-                    mdatoms->homenr,
-                    *stateGpu->getUpdateStream(),
-                    &nnEnergy
-                );
-                
-                // Copy results back to CPU for post-processing
-                stateGpu->copyForcesFromGpu(forceOutForExternalForces->forceWithShiftForces().force(),
-                                           AtomLocality::Local);
-                stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
+            // CPU path: forces are already on CPU (virial step or GPU buffer ops disabled)
+            // Copy CPU forces to GPU, communicate, then copy back.
+            stateGpu->copyForcesToGpu(forceOutForExternalForces->forceWithShiftForces().force(),
+                                     AtomLocality::Local);
+
+            fr->externalForceComm->communicateGpu(
+                stateGpu->getCoordinates(),
+                stateGpu->getForces(),
+                mdatoms->homenr,
+                *stateGpu->getUpdateStream(),
+                &nnEnergy
+            );
+
+            // Copy results back to CPU for virial calculation / post-processing
+            stateGpu->copyForcesFromGpu(forceOutForExternalForces->forceWithShiftForces().force(),
+                                       AtomLocality::Local);
+            stateGpu->waitForcesReadyOnHost(AtomLocality::Local);
                 
                 std::cout << "External forces computed on GPU (with CPU sync), nnEnergy: " << nnEnergy << std::endl;
             }

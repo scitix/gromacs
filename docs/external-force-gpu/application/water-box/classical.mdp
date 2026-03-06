@@ -1,0 +1,35 @@
+; Classical MD equilibration — NVT
+; Optional: run a short classical simulation before switching to MLFF
+; Uses the ORIGINAL (non-zeroed) topology
+
+integrator  = md
+dt          = 0.001        ; 1 fs (conservative for flexible water)
+nsteps      = 50000        ; 50 ps
+
+nstxout     = 500
+nstvout     = 500
+nstlog      = 500
+nstenergy   = 500
+
+cutoff-scheme = Verlet
+coulombtype   = PME
+rcoulomb      = 1.0
+rvdw          = 1.0
+pbc           = xyz
+
+; Temperature coupling — NVT
+tcoupl      = V-rescale
+tc-grps     = System
+tau_t       = 0.1          ; ps
+ref_t       = 300          ; K
+
+; No pressure coupling
+pcoupl      = no
+
+; No constraints (fully flexible water)
+constraints = none
+
+; Generate initial velocities
+gen-vel     = yes
+gen-temp    = 300
+gen-seed    = -1           ; random seed

@@ -1,0 +1,37 @@
+; MLFF production run — NVT with external neural network forces
+; Use with ZEROED topology (zero_topol.top)
+;
+; Key differences from classical MD:
+;   - coulombtype = Cut-off  (all charges are zero, PME is unnecessary)
+;   - constraints = h-bonds  (LINCS preserved by gen_zero_top3.py)
+;   - dt = 0.002             (larger timestep OK with H-bond constraints)
+
+integrator              = md
+dt                      = 0.002    ; 2 fs (H-bond constraints allow this)
+nsteps                  = 10000000 ; 20 ns total
+
+; Output control
+nstxout                 = 2000
+nstlog                  = 20
+nstenergy               = 20
+nstxout-compressed      = 2000
+
+; Neighbour list / cutoffs
+cutoff-scheme           = Verlet
+coulombtype             = Cut-off
+rcoulomb                = 1.0
+rvdw                    = 1.0
+pbc                     = xyz
+
+; Temperature coupling — NVT
+tcoupl                  = V-rescale
+tc-grps                 = System
+tau_t                   = 0.1
+ref_t                   = 300
+
+; No pressure coupling (mandatory for external force interface)
+; pcoupl                = no   ; default
+
+; H-bond constraints with LINCS
+constraints             = h-bonds
+constraint-algorithm    = LINCS

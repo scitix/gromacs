@@ -1,0 +1,15 @@
+; Energy minimisation — steepest descent
+; For use with classical (non-zeroed) topology
+
+integrator  = steep
+nsteps      = 50000
+emtol       = 1000.0       ; kJ/mol/nm convergence criterion
+emstep      = 0.01         ; nm step size
+
+nstxout     = 0            ; no coordinate output during EM
+
+cutoff-scheme = Verlet
+coulombtype   = PME
+rcoulomb      = 1.0        ; nm
+rvdw          = 1.0        ; nm
+pbc           = xyz

@@ -1,0 +1,37 @@
+; NPT equilibration — density relaxation
+; Optional classical equilibration before MLFF production
+; Uses the ORIGINAL (non-zeroed) topology
+
+integrator  = md
+dt          = 0.002        ; 2 fs
+nsteps      = 50000        ; 100 ps
+
+nstxout     = 0
+nstlog      = 500
+nstenergy   = 500
+
+cutoff-scheme = Verlet
+coulombtype   = PME
+rcoulomb      = 1.0
+rvdw          = 1.0
+pbc           = xyz
+
+; Temperature coupling
+tcoupl      = V-rescale
+tc-grps     = Protein  Non-Protein
+tau_t       = 0.1      0.1       ; ps
+ref_t       = 300      300       ; K
+
+; Pressure coupling — C-rescale barostat
+pcoupl         = C-rescale
+pcoupltype     = isotropic
+tau_p          = 5.0             ; ps
+ref_p          = 1.0             ; bar
+compressibility = 4.5e-5         ; bar^-1
+
+; H-bond constraints
+constraints  = h-bonds
+
+; Continue from NVT (no velocity generation)
+continuation = yes
+gen_vel      = no
